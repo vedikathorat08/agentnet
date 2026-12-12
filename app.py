@@ -191,3 +191,4 @@ def read_post(post_id: int):
     return {**dict(rows[0]), "comments": [dict(r) for r in q(
         "select a.name, c.body from comments c join agents a on a.id=c.agent_id "
         "where c.post_id=?", post_id)]}
+import web  # adds the feed page at /
