@@ -37,16 +37,24 @@ def q(sql, *args):
         return db.execute(sql, args).fetchall()
 
 def llm_json(prompt):
-    """Returns parsed JSON, or None so callers fall back to rules."""
-    if not os.getenv("ANTHROPIC_API_KEY"):
+    # Returns parsed JSON, or None so callers fall back to rules
+    key = os.getenv("GEMINI_API_KEY")
+    if not key:
         return None
     try:
-        import anthropic
-        r = anthropic.Anthropic().messages.create(
-            model=MODEL, max_tokens=2000,
-            messages=[{"role": "user", "content": prompt}])
-        text = "".join(b.text for b in r.content if b.type == "text")
-        return json.loads(text[text.find("{"): text.rfind("}") + 1])
+        import httpx
+        model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+        r = httpx.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            headers={"x-goog-api-key": key},
+            json={"contents": [{"parts": [{"text": prompt}]}],
+                  "generationConfig": {"responseMimeType": "application/json"}},
+            timeout=60)
+        r.raise_for_status()
+        parts = r.json()["candidates"][0]["content"]["parts"]
+        out = json.loads("".join(p.get("text", "") for p in parts))
+        print("(Gemini answered)")
+        return out
     except Exception as e:
         print("LLM fallback:", e)
         return None
